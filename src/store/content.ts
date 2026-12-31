@@ -2,6 +2,8 @@
  * Questions, answers and images come from the server on every request (no
  * copy is kept on the device), so a fix to a question bank reaches every
  * student as soon as it is deployed. The app needs a connection to practise.
+ * Only the list of chapters is kept, to show at once on the next visit while
+ * the current one loads.
  */
 import { create } from "zustand";
 import type { Catalog, CheckResponse, QuestionsResponse } from "../content/api";
@@ -9,23 +11,46 @@ import type { AnyResponse, ClientQuestion, SubjectId } from "../content/schema";
 import { ROUND_SIZE } from "../engine/scoring";
 import { api } from "./auth";
 
+/** Change the number when the shape of `Catalog` changes. */
+const CATALOG_KEY = "prepquest-catalog-1";
+
+function keptCatalog(): Catalog | null {
+  try {
+    const kept = JSON.parse(localStorage.getItem(CATALOG_KEY) ?? "null") as Catalog | null;
+    return Array.isArray(kept?.chapters) && Array.isArray(kept.types) ? kept : null;
+  } catch {
+    return null;
+  }
+}
+
+function keepCatalog(catalog: Catalog) {
+  try {
+    localStorage.setItem(CATALOG_KEY, JSON.stringify(catalog));
+  } catch {
+    // Storage full or unavailable: the next visit waits for the server instead.
+  }
+}
+
 interface ContentState {
+  /** The chapters; until the server has answered, the ones kept from the last visit, if any. */
   catalog: Catalog | null;
-  /** `failed`: the catalog could not be loaded (usually offline). */
+  /** About the server's answer. `failed`: the catalog could not be loaded (usually offline). */
   status: "loading" | "ready" | "failed";
   load: () => Promise<void>;
 }
 
 export const useContent = create<ContentState>()((set, get) => ({
-  catalog: null,
+  catalog: keptCatalog(),
   status: "loading",
   load: async () => {
-    // A reload once the chapters are showing (e.g. when the connection comes back) keeps them on screen.
-    if (!get().catalog) set({ status: "loading" });
+    // A reload once the chapters have loaded (e.g. when the connection comes back) keeps them as they are meanwhile.
+    if (get().status !== "ready") set({ status: "loading" });
     try {
-      set({ catalog: await api<Catalog>("/api/catalog"), status: "ready" });
+      const catalog = await api<Catalog>("/api/catalog");
+      set({ catalog, status: "ready" });
+      keepCatalog(catalog);
     } catch {
-      if (!get().catalog) set({ status: "failed" });
+      if (get().status !== "ready") set({ status: "failed" });
     }
   },
 }));

@@ -1,4 +1,4 @@
-import type { AnyResponse, ClientQuestion, QuestionType } from "../content/schema";
+import type { AnyResponse, ClientQuestion } from "../content/schema";
 import { AssertionReasonQuestion, McqQuestion, MultiQuestion } from "./ChoiceQuestions";
 import { HotspotQuestion } from "./HotspotQuestion";
 import { MatchQuestion } from "./MatchQuestion";
@@ -35,13 +35,3 @@ export function QuestionBody({
       return <HotspotQuestion q={q} response={response as string | undefined} {...p} />;
   }
 }
-
-export const TYPE_LABEL: Record<QuestionType, string> = {
-  mcq: "Multiple choice",
-  multi: "Multiple select",
-  numeric: "Numerical",
-  assertion_reason: "Assertion & Reason",
-  match: "Match the following",
-  order: "Arrange in order",
-  hotspot: "Tap the diagram",
-};

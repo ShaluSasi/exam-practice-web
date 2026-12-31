@@ -16,4 +16,4 @@ export const API_ORIGIN = isNative ? SITE_ORIGIN : "";
 /** This build's number (app-version.json). The server asks older builds to update. */
 export const APP_BUILD = __APP_BUILD__;
 
-export const STORE_URL = "https://play.google.com/store/apps/details?id=com.prepquest.app";
+export const STORE_URL = "https://play.google.com/store/apps/details?id=com.noveltra.vijayeemantra";

@@ -5,6 +5,7 @@ import clsx from "clsx";
 import { useGames, useGameStreak } from "../store/games";
 import { openGame } from "../store/guestLimit";
 import { useCurrentGrade } from "../store/profile";
+import { enterFrom } from "../lib/prerendered";
 import { GAMES, type GameMeta } from "./registry";
 
 const TEASERS: Record<GameMeta["id"], string[]> = {
@@ -49,7 +50,7 @@ function GameTile({ g, index }: { g: GameMeta; index: number }) {
     <motion.button
       type="button"
       onClick={() => void openGame(g.id)}
-      initial={{ opacity: 0, y: 16 }}
+      initial={enterFrom({ opacity: 0, y: 16 })}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: index * 0.07 }}
       whileHover={{ y: -4, rotate: index === 1 ? 0 : index === 0 ? -0.6 : 0.6 }}
@@ -109,7 +110,7 @@ function FeaturedTile({ g }: { g: GameMeta }) {
     <motion.button
       type="button"
       onClick={() => void openGame(g.id)}
-      initial={{ opacity: 0, y: 16 }}
+      initial={enterFrom({ opacity: 0, y: 16 })}
       animate={{ opacity: 1, y: 0 }}
       whileHover={{ y: -4 }}
       whileTap={{ scale: 0.985 }}

@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && tsc --noEmit -p worker && vite build",
+    "build": "tsc --noEmit && tsc --noEmit -p worker && vite build && node scripts/prerender.mjs",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit && tsc --noEmit -p worker",
     "deploy": "npm run build && wrangler deploy",
@@ -14,7 +14,7 @@
     "db:migrate:remote": "wrangler d1 migrations apply DB --remote",
     "db:seed:local": "node scripts/seed-demo.mjs && wrangler d1 execute DB --local --file scripts/.demo-seed.sql",
     "db:unseed:local": "wrangler d1 execute DB --local --command \"DELETE FROM user_visits WHERE user_id LIKE 'demo-%'; DELETE FROM shares WHERE user_id LIKE 'demo-%'; DELETE FROM game_runs WHERE user_id LIKE 'demo-%'; DELETE FROM answers WHERE user_id LIKE 'demo-%'; DELETE FROM active_rounds WHERE user_id LIKE 'demo-%'; DELETE FROM rounds WHERE user_id LIKE 'demo-%'; DELETE FROM users WHERE id LIKE 'demo-%';\"",
-    "android:sync": "tsc --noEmit && vite build --mode android && node scripts/android-web.mjs && cap sync android",
+    "android:sync": "tsc --noEmit && vite build --mode android && node scripts/prerender.mjs && node scripts/android-web.mjs && cap sync android",
     "android:open": "cap open android",
     "android:apk": "npm run android:sync && cd android && gradlew.bat assembleDebug"
   },

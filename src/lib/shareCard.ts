@@ -102,19 +102,8 @@ function background(ctx: CanvasRenderingContext2D) {
   }
 }
 
-function header(ctx: CanvasRenderingContext2D) {
-  rounded(ctx, 72, 64, 84, 84, 22);
-  ctx.fillStyle = CREAM;
-  ctx.fill();
-  ctx.strokeStyle = BRAND;
-  ctx.lineWidth = 12;
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
-  ctx.beginPath();
-  ctx.moveTo(94, 108);
-  ctx.lineTo(110, 124);
-  ctx.lineTo(136, 92);
-  ctx.stroke();
+function header(ctx: CanvasRenderingContext2D, logo: HTMLImageElement | null) {
+  if (logo) ctx.drawImage(logo, 72, 64, 84, 84);
   ctx.fillStyle = CREAM;
   ctx.font = `800 54px ${DISPLAY}`;
   ctx.textAlign = "left";
@@ -425,8 +414,16 @@ function drawGame(ctx: CanvasRenderingContext2D, d: Extract<CardData, { kind: "g
   footer(ctx, `${d.name === "I" ? "Come" : `${d.name} says: come`} play with me! 👉`, d.url);
 }
 
+/** The app's icon, or null if it can't be loaded: the card is then drawn without it. */
+async function loadLogo(): Promise<HTMLImageElement | null> {
+  const img = new Image();
+  img.src = "/favicon.svg";
+  return img.decode().then(() => img, () => null);
+}
+
 /** Renders the card and returns it as a PNG. */
 export async function renderShareCard(data: CardData): Promise<Blob> {
+  const logo = loadLogo();
   await Promise.all([
     document.fonts.load(`800 100px "Bricolage Grotesque"`),
     document.fonts.load(`700 40px "Plus Jakarta Sans"`),
@@ -438,7 +435,7 @@ export async function renderShareCard(data: CardData): Promise<Blob> {
   const ctx = canvas.getContext("2d")!;
   if (data.kind === "game") spaceBackground(ctx);
   else background(ctx);
-  header(ctx);
+  header(ctx, await logo);
   if (data.kind === "round") drawRound(ctx, data);
   else if (data.kind === "rank") drawRank(ctx, data);
   else drawGame(ctx, data);

@@ -1,17 +1,13 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { motion } from "motion/react";
 import { ArrowLeft, ChevronRight, Flag, Gauge, ListOrdered, Trophy, Users } from "lucide-react";
 import { ROUND_SIZE } from "../engine/scoring";
 import { SettingsToggles } from "../components/TopBar";
-import { useAuth } from "../store/auth";
-import { useNav, type Screen } from "../store/nav";
+import { useNav } from "../store/nav";
 import { useProfile } from "../store/profile";
 
 /** worker/questions.ts clamps `count` to this; matched here so the field cannot ask for more than the server will give. */
 const MAX_ROUND_SIZE = 50;
-
-/** Pages only admins (ADMIN_EMAILS in wrangler.jsonc) may open; App.tsx sends everyone else home. */
-export const ADMIN_SCREENS: Screen[] = ["admin", "difficulty", "sequence", "reports", "preview", "quizadmin", "users", "userprogress"];
 
 const LINKS = [
   {
@@ -124,20 +120,4 @@ export function AdminScreen() {
       </div>
     </div>
   );
-}
-
-/** True once sign-in is known and the account is not an admin: admin pages must not show. */
-export function useNotAdmin(): boolean {
-  const status = useAuth((s) => s.status);
-  const role = useAuth((s) => s.user?.role);
-  return status !== "loading" && role !== "admin";
-}
-
-/** Leaves an admin page for anyone who is not (or is no longer) an admin. */
-export function useAdminGuard(screen: Screen) {
-  const notAdmin = useNotAdmin();
-  const go = useNav((s) => s.go);
-  useEffect(() => {
-    if (ADMIN_SCREENS.includes(screen) && notAdmin) go("home");
-  }, [screen, notAdmin, go]);
 }

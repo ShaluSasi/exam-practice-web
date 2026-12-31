@@ -13,21 +13,20 @@
     <meta property="og:description" content="Free interactive practice for CBSE Class 9 and 10: instant feedback, streaks, XP and leaderboards." />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Plus+Jakarta+Sans:wght@400..700&display=swap"
-      rel="stylesheet"
-    />
     <title>Vijayeemantra — Exam Practice</title>
-    <!-- Loading screen until the app starts (React then replaces it). It covers the words and links the Worker puts in
-         the page for search engines. It is only shown when scripts run, and goes away if the app can't be loaded. -->
+    <!-- What shows until the app starts (React then replaces it): the landing page itself, put in by scripts/prerender.mjs,
+         for anyone who would see it (home, no finished rounds: HomeScreen.tsx); otherwise a loading screen. Either hides
+         the words and links the Worker puts in the page for search engines. Both only show when scripts run, and go away
+         if the app can't be loaded. -->
     <script>
       (function (root) {
         root.classList.add("js");
         try {
-          var theme = JSON.parse(localStorage.getItem("prepquest-profile")).state.theme;
+          var profile = JSON.parse(localStorage.getItem("prepquest-profile")).state;
+          var theme = profile.theme;
+          var rounds = (profile.account || profile).sessions;
         } catch (e) {}
+        if (!rounds && location.pathname === "/" && !/[?&]practice=/.test(location.search)) root.classList.add("landing");
         if (theme === "dark" || (theme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches)) root.classList.add("dark");
         addEventListener("error", function (e) {
           if (e.target && e.target.tagName === "SCRIPT") root.classList.remove("js");
@@ -35,19 +34,20 @@
       })(document.documentElement);
     </script>
     <style>
-      #splash { display: none; }
-      .js #splash { position: fixed; inset: 0; z-index: 50; display: grid; place-content: center; justify-items: center; gap: 28px; background: #f7f5f0; animation: splash-end 0s 25s forwards; }
-      .js.dark #splash { background: #0e1022; }
-      #splash svg { width: 84px; height: 84px; animation: splash-pulse 1.4s ease-in-out infinite; }
+      #splash, #landing, .js.landing #landing ~ * { display: none; }
+      .js.landing #landing { display: block; }
+      .js:not(.landing) #splash { position: fixed; inset: 0; z-index: 50; display: grid; place-content: center; justify-items: center; gap: 28px; background: #f7f5f0; animation: splash-end 0s 25s forwards; }
+      .js.dark:not(.landing) #splash { background: #0e1022; }
+      #splash img { width: 84px; height: 84px; animation: splash-pulse 1.4s ease-in-out infinite; }
       #splash i { width: 32px; height: 32px; border-radius: 50%; border: 4px solid rgb(128 128 128 / 0.25); border-top-color: #ff8a1f; animation: splash-spin 0.8s linear infinite; }
       @keyframes splash-spin { to { transform: rotate(360deg); } }
       @keyframes splash-pulse { 50% { transform: scale(1.07); } }
       @keyframes splash-end { to { visibility: hidden; } }
-      @media (prefers-reduced-motion: reduce) { #splash svg { animation: none; } #splash i { animation-duration: 2.4s; } }
+      @media (prefers-reduced-motion: reduce) { #splash img { animation: none; } #splash i { animation-duration: 2.4s; } }
     </style>
   </head>
   <body>
-    <div id="root"><div id="splash" role="status" aria-label="Loading"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#1B1F3B" /><path d="M18 34l9 9 19-21" fill="none" stroke="#FF8A1F" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" /></svg><i></i></div></div>
+    <div id="root"><div id="splash" role="status" aria-label="Loading"><img src="/favicon.svg" alt="" /><i></i></div><div id="landing"><!--landing--></div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

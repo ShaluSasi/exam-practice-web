@@ -3,7 +3,7 @@ import clsx from "clsx";
 import { region } from "../config/regions";
 import type { ClientQuestion, Question } from "../content/schema";
 import { SUBJECT_STYLE } from "../lib/subjects";
-import { TYPE_LABEL } from "../questions";
+import { TYPE_LABEL } from "../questions/labels";
 
 const DIFF_DOTS = { easy: 1, medium: 2, hard: 3 } as const;
 

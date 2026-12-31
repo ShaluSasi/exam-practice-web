@@ -1,6 +1,7 @@
 import { memo, type ReactNode } from "react";
 import katex from "katex";
 import "katex/contrib/mhchem";
+import "katex/dist/katex.min.css";
 
 const TOKEN = /(\$\$[\s\S]+?\$\$|\$[^$]+?\$|\*\*[^*]+?\*\*|\*[^*\s][^*]*?\*)/g;
 

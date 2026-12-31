@@ -141,14 +141,17 @@ export const useAuth = create<AuthState>()((set, get) => ({
         await SocialLogin.initialize({ google: { webClientId: clientId } });
         nativeInitializedFor = clientId;
       }
-      const { result } = await SocialLogin.login({ provider: "google", options: { scopes: ["email", "profile"] } });
+      // No `scopes`: email and profile are already the default, and MainActivity passes
+      // the answer to Google's permission screen, if it shows one, back to the plugin.
+      const { result } = await SocialLogin.login({ provider: "google", options: {} });
       const idToken = "idToken" in result ? result.idToken : null;
       if (!idToken) throw new Error("Google sign-in failed");
       await get().signInWithCredential(idToken);
     } catch (e) {
-      // Closing Google's account picker is not an error worth showing.
+      // Android also says "cancelled" when Google doesn't recognise the app (package name and SHA-1 not
+      // registered), so say something here too: otherwise sign-in seems to do nothing.
       const message = e instanceof Error ? e.message : "";
-      if (!/cancel/i.test(message)) set({ error: message || "Google sign-in failed" });
+      set({ error: /cancel/i.test(message) ? "Google sign-in was not completed. Please try again." : message || "Google sign-in failed" });
     }
   },
 

@@ -4,11 +4,21 @@ apply plugin: 'com.android.application'
 // the server can then ask older builds to update (MIN_APP_BUILD in wrangler.jsonc).
 def appVersion = new groovy.json.JsonSlurper().parse(rootProject.file('../app-version.json'))
 
+// Names the built files, e.g. Vijayeemantra-v1.2-build3-debug.apk and Vijayeemantra-v1.2-build3-release.aab.
+base {
+    archivesName = "Vijayeemantra-v${appVersion.name}-build${appVersion.build}"
+}
+
+// The Google Play upload key and its password stay outside the project. Without this file, release builds are unsigned.
+def uploadKeyFile = new File(System.getProperty('user.home'), 'keystores/vijayeemantra-upload.properties')
+def uploadKey = new Properties()
+if (uploadKeyFile.exists()) uploadKeyFile.withInputStream { uploadKey.load(it) }
+
 android {
-    namespace = "com.prepquest.app"
+    namespace = "com.noveltra.vijayeemantra"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.prepquest.app"
+        applicationId "com.noveltra.vijayeemantra"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode appVersion.build
@@ -20,8 +30,19 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        if (uploadKeyFile.exists()) {
+            upload {
+                storeFile file(uploadKey.storeFile)
+                storePassword uploadKey.storePassword
+                keyAlias uploadKey.keyAlias
+                keyPassword uploadKey.keyPassword
+            }
+        }
+    }
     buildTypes {
         release {
+            if (uploadKeyFile.exists()) signingConfig signingConfigs.upload
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

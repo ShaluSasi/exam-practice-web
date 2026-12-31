@@ -23,6 +23,7 @@ npm run deploy     # build + wrangler deploy (run `npx wrangler login` once firs
 | `src/config/regions.ts` | Per-market settings (IN / US / UK): grade labels, boards, subject names, A–R options. |
 | `src/questions/` | One interactive renderer per question type. |
 | `src/engine/scoring.ts` | Grading and XP rules (grading runs in the Worker). |
+| `scripts/prerender.mjs`, `src/lib/lazyScreen.tsx` | Fast first load. After `vite build`, the landing page is rendered into `index.html`, so it shows before the scripts load. Only the home screen is in the first script; `App.tsx` loads the other screens in the background. Keep KaTeX (`RichText`), games and other screens out of what `HomeScreen.tsx` imports. |
 | `src/lib/platform.ts`, `app-version.json` | Website vs Android app, the live site address, and the build number shared by both. |
 | `worker/` | API Worker: `auth.ts` (`/api/auth/*`, Google sign-in, session cookie, roles), `scores.ts` (`/api/scores*`), `progress.ts` (`/api/progress*`, unfinished rounds and answer log). |
 | `migrations/*.sql` | D1 database schema (`users`, `rounds`, `active_rounds`, `answers`, `groups`, `group_members`, `shares`, `question_reports`, `question_edits`, `quizzes`, `quiz_attempts`, ...). |
@@ -68,7 +69,7 @@ Capacitor wraps the website's pages; the app calls the live site for everything 
 2. For every release, bump `build` (and `name`) in `app-version.json`. Android's `versionCode`/`versionName` are read from it.
 3. `npm run android:sync` builds the pages for the app (`dist/android`, without `img/` and `og/`, which load from the site) and syncs the Android project. Then build in Android Studio (`npm run android:open`) or `npm run android:apk`.
 
-**Google sign-in in the app.** Google blocks its web sign-in inside apps, so the app uses Android's own (Credential Manager, via `@capgo/capacitor-social-login`). It still uses the web client ID, so the Worker needs no change, but Google must know the app: in Google Cloud Console → Credentials, in the **same project** as the web client, create an **OAuth client ID of type Android** with package name `com.prepquest.app` and the SHA-1 of each signing key (debug key: `cd android && gradlew signingReport`; Play Store: the *App signing key* SHA-1 from Play Console → App integrity). The app gets a session token instead of the cookie and sends it as `Authorization: Bearer`; the Worker allows the app's origin (`https://localhost`) through CORS.
+**Google sign-in in the app.** Google blocks its web sign-in inside apps, so the app uses Android's own (Credential Manager, via `@capgo/capacitor-social-login`). It still uses the web client ID, so the Worker needs no change, but Google must know the app: in Google Cloud Console → Credentials, in the **same project** as the web client, create an **OAuth client ID of type Android** with package name `com.noveltra.vijayeemantra` and the SHA-1 of each signing key (debug key: `cd android && gradlew signingReport`; Play Store: the *App signing key* SHA-1 from Play Console → App integrity). The app gets a session token instead of the cookie and sends it as `Authorization: Bearer`; the Worker allows the app's origin (`https://localhost`) through CORS.
 
 ## Saved scores
 

@@ -6,7 +6,6 @@ import { offeredGrades, region } from "../config/regions";
 import type { ChapterInfo } from "../content/api";
 import type { SubjectId } from "../content/schema";
 import { Button } from "../components/Button";
-import { RichText } from "../components/RichText";
 import { Logo, SettingsToggles, XpPill } from "../components/TopBar";
 import { ROUND_SIZE } from "../engine/scoring";
 import { GamesStrip } from "../games/GamesStrip";
@@ -18,7 +17,8 @@ import { QuizBanner } from "../components/QuizParts";
 import { MyQuizzesShelf } from "../components/QuizJourney";
 import { useContent, type RoundSource } from "../store/content";
 import { useNav } from "../store/nav";
-import { TYPE_LABEL } from "../questions";
+import { enterFrom } from "../lib/prerendered";
+import { TYPE_LABEL } from "../questions/labels";
 
 const SUBJECT_ORDER = Object.keys(region.subjects) as SubjectId[];
 
@@ -53,16 +53,39 @@ function FloatingGlyphs() {
   );
 }
 
+/** The demo's answers, drawn without KaTeX: it is far bigger than the rest of this page put together. */
+const DEMO_OPTIONS = [
+  <Root key="16">16</Root>,
+  <span key="22/7" className="inline-flex flex-col text-center leading-tight">
+    <span className="border-b border-current px-0.5">22</span>
+    <span>7</span>
+  </span>,
+  <Root key="2">2</Root>,
+  <span key="0.3">
+    0.<span className="border-t border-current">3</span>
+  </span>,
+];
+
+function Root({ children }: { children: string }) {
+  return (
+    <span className="inline-flex items-stretch leading-none">
+      <svg viewBox="0 0 10 20" preserveAspectRatio="none" className="-mr-px w-2.5" role="img" aria-label="square root of">
+        <path d="M0.5 12 L3 10.5 L6 19 L10 0.6" fill="none" stroke="currentColor" strokeWidth={1.2} strokeLinejoin="round" />
+      </svg>
+      <span className="border-t border-current px-0.5 pb-0.5 pt-1">{children}</span>
+    </span>
+  );
+}
+
 /** Looping mini demo of the practice flow: pick → correct → XP. */
 function HeroDemo() {
   const reduce = useReducedMotion();
-  const [step, setStep] = useState(reduce ? 3 : 0);
+  const [step, setStep] = useState(reduce && enterFrom(true) ? 3 : 0);
   useEffect(() => {
     if (reduce) return;
     const t = setTimeout(() => setStep((s) => (s + 1) % 5), [1400, 700, 900, 1800, 600][step]);
     return () => clearTimeout(t);
   }, [step, reduce]);
-  const opts = ["$\\sqrt{16}$", "$\\dfrac{22}{7}$", "$\\sqrt{2}$", "$0.\\overline{3}$"];
 
   return (
     <div className="relative mx-auto w-full max-w-sm">
@@ -85,19 +108,19 @@ function HeroDemo() {
         </div>
         <p className="mb-4 font-semibold">Which of these is irrational?</p>
         <div className="grid grid-cols-2 gap-2">
-          {opts.map((o, i) => {
+          {DEMO_OPTIONS.map((o, i) => {
             const picked = i === 2 && step >= 1;
             const right = i === 2 && step >= 2;
             return (
               <motion.div
-                key={o}
+                key={i}
                 animate={right ? { scale: [1, 1.06, 1] } : undefined}
                 className={clsx(
-                  "flex h-14 items-center justify-center rounded-xl border-2 transition-colors duration-300",
+                  "flex h-14 items-center justify-center rounded-xl border-2 font-['Times_New_Roman',serif] text-lg transition-colors duration-300",
                   right ? "border-ok bg-ok-soft" : picked ? "border-brand bg-brand-soft" : "border-line",
                 )}
               >
-                <RichText text={o} />
+                {o}
               </motion.div>
             );
           })}
@@ -182,7 +205,7 @@ function ChapterRow({ chapter, onStart, index }: { chapter: Chapter; onStart: St
       >
         <span className={clsx("relative grid size-[72px] shrink-0 place-items-center overflow-hidden rounded-xl sm:size-20", st.soft)}>
           {chapter.cover ? (
-            <img src={chapter.cover} alt="" className="size-full object-cover" />
+            <img src={chapter.cover} alt="" loading="lazy" decoding="async" className="size-full object-cover" />
           ) : (
             <span className={clsx("font-display text-4xl font-extrabold", st.text)}>{st.glyph}</span>
           )}
@@ -456,7 +479,7 @@ function ProgressButton() {
     <motion.button
       type="button"
       onClick={() => useNav.getState().go("progress")}
-      initial={{ opacity: 0, scale: 0.8 }}
+      initial={enterFrom({ opacity: 0, scale: 0.8 })}
       animate={{ opacity: 1, scale: 1 }}
       transition={{ type: "spring", stiffness: 400, damping: 22, delay: 0.2 }}
       whileHover={{ y: -2, scale: 1.04 }}
@@ -491,7 +514,7 @@ function BrainGamesButton() {
     <motion.button
       type="button"
       onClick={() => document.getElementById("games")?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" })}
-      initial={{ opacity: 0, y: -8 }}
+      initial={enterFrom({ opacity: 0, y: -8 })}
       animate={{ opacity: 1, y: 0 }}
       transition={{ type: "spring", stiffness: 320, damping: 24, delay: 0.1 }}
       whileHover={{ y: -3, scale: 1.01 }}
@@ -530,6 +553,22 @@ function BrainGamesButton() {
         <ArrowDown className="size-5 sm:size-6" strokeWidth={3} />
       </motion.span>
     </motion.button>
+  );
+}
+
+/** Holds the chapters' place until they arrive, so the page below doesn't jump. */
+function ChaptersLoading() {
+  return (
+    <section id="chapters" className="mb-12 scroll-mt-4" aria-busy="true">
+      <h2 className="font-display text-2xl font-extrabold tracking-tight sm:text-3xl">Chapter practice</h2>
+      <p className="hidden text-muted sm:block">Pick a subject, then tap a chapter. Every round is {ROUND_SIZE} random questions.</p>
+      <div className="mt-4 h-32 rounded-2xl border-2 border-line bg-surface" />
+      <div className="mt-5 grid animate-pulse gap-3 md:grid-cols-2" role="status" aria-label="Loading chapters">
+        {Array.from({ length: 8 }, (_, i) => (
+          <div key={i} className="h-[96px] rounded-2xl border-2 border-line bg-surface sm:h-[108px]" />
+        ))}
+      </div>
+    </section>
   );
 }
 
@@ -601,7 +640,7 @@ export function HomeScreen({ onStart }: { onStart: StartRound }) {
         <section className="grid items-center gap-12 pb-14 pt-8 md:grid-cols-[1.15fr_1fr] md:pt-14">
           <div>
             <motion.div
-              initial={{ opacity: 0, y: 10 }}
+              initial={enterFrom({ opacity: 0, y: 10 })}
               animate={{ opacity: 1, y: 0 }}
               className="mb-5 inline-flex items-center gap-2 rounded-full border-2 border-line bg-surface px-3 py-1.5 text-sm font-semibold"
             >
@@ -610,7 +649,7 @@ export function HomeScreen({ onStart }: { onStart: StartRound }) {
               <span className="rounded-full bg-ok-soft px-2 py-0.5 text-xs font-extrabold uppercase tracking-wider text-ok">Free</span>
             </motion.div>
             <motion.h1
-              initial={{ opacity: 0, y: 16 }}
+              initial={enterFrom({ opacity: 0, y: 16 })}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.05 }}
               className="font-display text-[42px] font-extrabold leading-[1.02] tracking-tight sm:text-6xl"
@@ -620,7 +659,7 @@ export function HomeScreen({ onStart }: { onStart: StartRound }) {
                 <span className="relative z-10">100%.</span>
                 <motion.span
                   className="absolute inset-x-0 bottom-1 z-0 h-4 rounded-sm bg-brand/45 sm:h-5"
-                  initial={{ scaleX: 0 }}
+                  initial={enterFrom({ scaleX: 0 })}
                   animate={{ scaleX: 1 }}
                   style={{ originX: 0 }}
                   transition={{ delay: 0.5, duration: 0.5, ease: "easeOut" }}
@@ -628,7 +667,7 @@ export function HomeScreen({ onStart }: { onStart: StartRound }) {
               </span>
             </motion.h1>
             <motion.p
-              initial={{ opacity: 0, y: 16 }}
+              initial={enterFrom({ opacity: 0, y: 16 })}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.12 }}
               className="mt-5 max-w-md text-lg text-muted"
@@ -637,7 +676,7 @@ export function HomeScreen({ onStart }: { onStart: StartRound }) {
               exam. For Maths, Science, Social Science and English.
             </motion.p>
             <motion.div
-              initial={{ opacity: 0, y: 16 }}
+              initial={enterFrom({ opacity: 0, y: 16 })}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.2 }}
               className="mt-8 flex flex-wrap items-center gap-4"
@@ -657,7 +696,7 @@ export function HomeScreen({ onStart }: { onStart: StartRound }) {
               </button>
             </motion.div>
             <motion.p
-              initial={{ opacity: 0 }}
+              initial={enterFrom({ opacity: 0 })}
               animate={{ opacity: 1 }}
               transition={{ delay: 0.25 }}
               className="mt-4 flex items-center gap-1.5 text-sm font-semibold text-muted"
@@ -666,7 +705,7 @@ export function HomeScreen({ onStart }: { onStart: StartRound }) {
               Completely free to use. Try a full round now, then sign in with Google to keep going.
             </motion.p>
             <motion.dl
-              initial={{ opacity: 0 }}
+              initial={enterFrom({ opacity: 0 })}
               animate={{ opacity: 1 }}
               transition={{ delay: 0.3 }}
               className="mt-10 grid grid-cols-2 gap-x-8 gap-y-5 sm:flex"
@@ -687,7 +726,7 @@ export function HomeScreen({ onStart }: { onStart: StartRound }) {
             </motion.dl>
             <motion.button
               type="button"
-              initial={{ opacity: 0 }}
+              initial={enterFrom({ opacity: 0 })}
               animate={{ opacity: 1 }}
               transition={{ delay: 0.35 }}
               onClick={() => useNav.getState().go("progress")}
@@ -698,7 +737,7 @@ export function HomeScreen({ onStart }: { onStart: StartRound }) {
             </motion.button>
           </div>
           <motion.div
-            initial={{ opacity: 0, scale: 0.9, rotate: 4 }}
+            initial={enterFrom({ opacity: 0, scale: 0.9, rotate: 4 })}
             animate={{ opacity: 1, scale: 1, rotate: 0 }}
             transition={{ delay: 0.15, type: "spring", stiffness: 140, damping: 16 }}
             className="px-4"
@@ -708,8 +747,13 @@ export function HomeScreen({ onStart }: { onStart: StartRound }) {
         </section>
         )}
 
-        {chapters.length > 0 && <ChapterPicker chapters={chapters} onStart={onStart} />}
-        {contentStatus === "failed" && <ChaptersOffline />}
+        {chapters.length > 0 ? (
+          <ChapterPicker chapters={chapters} onStart={onStart} />
+        ) : contentStatus === "failed" ? (
+          <ChaptersOffline />
+        ) : (
+          contentStatus === "loading" && <ChaptersLoading />
+        )}
 
         <div className="mb-12">
           <GamesStrip />

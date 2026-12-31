@@ -2,31 +2,17 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import type { AppConfig } from "./content/api";
 import { scoreSession } from "./engine/scoring";
+import { lazyScreen } from "./lib/lazyScreen";
 import { APP_BUILD, isNative } from "./lib/platform";
+import { enterFrom, takenOver } from "./lib/prerendered";
 import { useApplyTheme } from "./lib/theme";
+import { ADMIN_SCREENS, useAdminGuard, useNotAdmin } from "./store/admin";
 import { ApiError, OFFLINE, api, useAuth } from "./store/auth";
 import { useConnection } from "./store/connection";
 import { SignInGate } from "./components/SignInPrompt";
 import { GUEST_LIMIT, askSignIn, closeSignInGate, mustSignIn, settleGuestLimits, startGuestCount, useSignInGate } from "./store/guestLimit";
 import { fetchQuestions, fetchRound, useContent, type RoundSource } from "./store/content";
-import { ADMIN_SCREENS, AdminScreen, useAdminGuard, useNotAdmin } from "./screens/AdminScreen";
-import { ChallengeScreen } from "./screens/ChallengeScreen";
-import { DifficultyScreen } from "./screens/DifficultyScreen";
-import { QuizAdminScreen } from "./screens/QuizAdminScreen";
-import { QuizScreen } from "./screens/QuizScreen";
-import { ReportsScreen } from "./screens/ReportsScreen";
-import { SequenceScreen } from "./screens/SequenceScreen";
-import { UserProgressScreen } from "./screens/UserProgressScreen";
-import { UsersScreen } from "./screens/UsersScreen";
-import { GameListScreen } from "./screens/GameListScreen";
-import { GameScreen } from "./screens/GameScreen";
 import { HomeScreen } from "./screens/HomeScreen";
-import { LeaderboardScreen } from "./screens/LeaderboardScreen";
-import { MyReportsScreen } from "./screens/MyReportsScreen";
-import { PracticeScreen } from "./screens/PracticeScreen";
-import { PreviewScreen } from "./screens/PreviewScreen";
-import { ProgressScreen } from "./screens/ProgressScreen";
-import { ResultsScreen } from "./screens/ResultsScreen";
 import { LoadingScreen, OfflineScreen, UpdateScreen } from "./screens/StatusScreens";
 import { startGalaxySync } from "./games/galaxy/sync";
 import { startGameScoreSync } from "./store/gameBoard";
@@ -36,6 +22,46 @@ import { discardSavedRound, getSavedRound, progressReady, startProgressSync } fr
 import { useProfile } from "./store/profile";
 import { recordRound, startScoreSync } from "./store/scoreSync";
 import { useSession } from "./store/session";
+
+// Only home is in the script the page starts with; every other screen has its own.
+const PracticeScreen = lazyScreen(() => import("./screens/PracticeScreen").then((m) => m.PracticeScreen));
+const ResultsScreen = lazyScreen(() => import("./screens/ResultsScreen").then((m) => m.ResultsScreen));
+const GameScreen = lazyScreen(() => import("./screens/GameScreen").then((m) => m.GameScreen));
+const GameListScreen = lazyScreen(() => import("./screens/GameListScreen").then((m) => m.GameListScreen));
+const ProgressScreen = lazyScreen(() => import("./screens/ProgressScreen").then((m) => m.ProgressScreen));
+const QuizScreen = lazyScreen(() => import("./screens/QuizScreen").then((m) => m.QuizScreen));
+const LeaderboardScreen = lazyScreen(() => import("./screens/LeaderboardScreen").then((m) => m.LeaderboardScreen));
+const AdminScreen = lazyScreen(() => import("./screens/AdminScreen").then((m) => m.AdminScreen));
+const ChallengeScreen = lazyScreen(() => import("./screens/ChallengeScreen").then((m) => m.ChallengeScreen));
+const DifficultyScreen = lazyScreen(() => import("./screens/DifficultyScreen").then((m) => m.DifficultyScreen));
+const MyReportsScreen = lazyScreen(() => import("./screens/MyReportsScreen").then((m) => m.MyReportsScreen));
+const PreviewScreen = lazyScreen(() => import("./screens/PreviewScreen").then((m) => m.PreviewScreen));
+const QuizAdminScreen = lazyScreen(() => import("./screens/QuizAdminScreen").then((m) => m.QuizAdminScreen));
+const ReportsScreen = lazyScreen(() => import("./screens/ReportsScreen").then((m) => m.ReportsScreen));
+const SequenceScreen = lazyScreen(() => import("./screens/SequenceScreen").then((m) => m.SequenceScreen));
+const UserProgressScreen = lazyScreen(() => import("./screens/UserProgressScreen").then((m) => m.UserProgressScreen));
+const UsersScreen = lazyScreen(() => import("./screens/UsersScreen").then((m) => m.UsersScreen));
+
+/** Screens a student can open from home: loaded in the background once it shows, so a tap opens them at once and the games work offline. */
+const FROM_HOME = [PracticeScreen, ResultsScreen, GameScreen, GameListScreen, ProgressScreen, QuizScreen, LeaderboardScreen];
+
+/** Loads those screens one by one while the page is idle. Returns a cleanup function. */
+function preloadScreens(): () => void {
+  if ((navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return () => undefined;
+  let stopped = false;
+  const idle = () => new Promise<unknown>((done) => ("requestIdleCallback" in window ? requestIdleCallback(done, { timeout: 2000 }) : setTimeout(done, 200)));
+  const timer = window.setTimeout(async () => {
+    for (const screen of FROM_HOME) {
+      await idle();
+      if (stopped) return;
+      await screen.preload().catch(() => undefined); // tried again when the screen is opened
+    }
+  }, 1500);
+  return () => {
+    stopped = true;
+    window.clearTimeout(timer);
+  };
+}
 
 const RELOADED_KEY = "prepquest-reloaded-for";
 /** Longest round time the server accepts (worker/scores.ts). */
@@ -111,7 +137,10 @@ export default function App() {
     const stopGames = startGameScoreSync();
     const stopGalaxy = startGalaxySync();
     const stopGuestCount = startGuestCount();
+    const stopPreload = preloadScreens();
+    takenOver();
     return () => {
+      stopPreload();
       stopGuestCount();
       window.removeEventListener("online", startup);
       stopScores();
@@ -136,6 +165,7 @@ export default function App() {
       lastRound.current = { source, title, key, free };
       setStarting(true);
       setFailedStart(null);
+      void PracticeScreen.preload().catch(() => undefined); // alongside the questions
       try {
         // A signed-in student's unfinished rounds may still be loading from another device.
         if (key) await progressReady();
@@ -243,9 +273,9 @@ export default function App() {
     return <OfflineScreen onRetry={failedStart.retry} onBack={back} problem={failedStart.problem ?? undefined} />;
   }
   if (starting || (linked && contentStatus !== "failed")) return <LoadingScreen />;
-  // Home and progress list the chapters, which come from the server; until they arrive (or fail), a spinner.
-  // After a failure home still opens, so the games (which need no connection) can be played.
-  if ((screen === "home" || screen === "progress") && contentStatus === "loading") return <LoadingScreen />;
+  // Progress is all about the chapters, which come from the server; until they arrive (or fail), a spinner.
+  // Home shows straight away and fills them in.
+  if (screen === "progress" && contentStatus === "loading" && !catalog) return <LoadingScreen />;
   // Admin pages wait for the sign-in check; non-admins are sent home (useAdminGuard) and never see them.
   if (ADMIN_SCREENS.includes(screen) && (authStatus === "loading" || notAdmin)) return <LoadingScreen />;
 
@@ -254,7 +284,7 @@ export default function App() {
       <AnimatePresence mode="wait">
         <motion.div
           key={screen}
-          initial={{ opacity: 0, y: 12 }}
+          initial={enterFrom({ opacity: 0, y: 12 })}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -12 }}
           transition={{ duration: 0.25 }}
